@@ -73,8 +73,10 @@ def main():
         if not os.path.exists(path_to_best_csv):
             print("File not found: {}".format(path_to_best_csv))
             exit(1)
-        best_csv = np.loadtxt(path_to_best_csv, delimiter=',', dtype="unicode")
-        plot_BO_no = np.argmax(best_csv[:, 1])  # Get iteration with best score
+        best_csv = np.loadtxt(path_to_best_csv, delimiter=',', dtype=np.float64, ndmin=2)
+        # best.csv holds "iteration number, best score so far" in each line, so the
+        # first line with the highest score is the iteration that reached it
+        plot_BO_no = int(best_csv[np.argmax(best_csv[:, 1]), 0])
 
     # Load estimated magnetization data from specified BO iteration
     BO_data = np.loadtxt(os.path.join("Sum", "BO_No{}".format(plot_BO_no), "all_mag.csv"), 

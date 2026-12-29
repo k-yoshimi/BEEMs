@@ -6,6 +6,30 @@ import os
 import sys
 
 
+def write_mag(Sz, Nspin, resul_mag="resul_mag.dat"):
+    """
+    Write total magnetization per site calculated from Sz.
+
+    Parameters
+    ----------
+    Sz : float
+        Total Sz obtained by HPhi
+    Nspin : int
+        Number of spins in the system
+    resul_mag : str, optional
+        Output magnetization file name, by default "resul_mag.dat"
+
+    Returns
+    -------
+    float
+        Total magnetization per site (negative of Sz divided by Nspin)
+    """
+    tot_mag = -Sz / Nspin
+    with open(resul_mag, 'wt') as f:
+        f.write(" {0:.16f} ".format(tot_mag) + "\n")
+    return tot_mag
+
+
 def main(Nspin, file_name="zvo_energy.dat", resul_mag="resul_mag.dat", debug_file="debug.txt"):
     """
     Calculate total magnetization per site from energy file.
@@ -34,13 +58,9 @@ def main(Nspin, file_name="zvo_energy.dat", resul_mag="resul_mag.dat", debug_fil
         data = f.read()
         data = data.split("\n")
 
-    # Calculate total magnetization per site (negative of energy value divided by Nspin)
-    tot_mag = -float(data[3].split()[1]) / Nspin
+    # Calculate total magnetization per site and write it to output file
+    tot_mag = write_mag(float(data[3].split()[1]), Nspin, resul_mag)
     print("tot_mag", tot_mag, file=fd)
-
-    # Write result to output file
-    with open(resul_mag, 'wt') as f:
-        f.write(" {0:.16f} ".format(tot_mag) + "\n")
 
     fd.close()
 

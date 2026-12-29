@@ -94,12 +94,10 @@ class SolverHPhiStdGC(SolverBase):
         else:
             # If calculation exists, retrieve results from HDF5
             os.mkdir("output")
-            with open("output/resul_mag.dat", "w") as f:
-                Sz = sh5.h5["data/param/{}/field/calc_phys/Sz".format(index_param)][index_field][0]
-                print("Sz:", Sz, file=fd)
-                L = sh5.h5["basic_info/L"][()]
-                print("L:", L, file=fd)
-                f.write("{}".format(Sz / L))
+            Sz = sh5.h5["data/param/{}/field/calc_phys/Sz".format(index_param)][index_field][0]
+            # Converted to the magnetization in calcvalues, as in the case of running HPhi
+            with open("output/sz_hdf5.dat", "w") as f:
+                f.write("{}\n".format(float(Sz)))
 
     def _diff(self, num_bo):
         """Calculate magnetization difference between calculation and target.
@@ -138,7 +136,11 @@ class SolverHPhiStdGC(SolverBase):
             os.chdir("./h{}".format(i))
             # Calculate magnetization if not already done
             if not os.path.isfile("resul_mag.dat"):
-                Aft_mag.main(Nspin)
+                if os.path.isfile("sz_hdf5.dat"):
+                    with open("sz_hdf5.dat") as f:
+                        Aft_mag.write_mag(float(f.read()), Nspin)
+                else:
+                    Aft_mag.main(Nspin)
             os.chdir("../")
             # Read and write results to CSV
             with open("h{}/resul_mag.dat".format(i)) as fr:
