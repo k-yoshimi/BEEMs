@@ -161,6 +161,43 @@ class Propose(ProposeBase):
         """Prepare data for optimization."""
         self._preparation_data(self.param_toml)
 
+# Written to info/energy_format for each field value. Entries without it come from the
+# versions that read the wrong lines of zvo_energy.dat, so their E and Sz are not reused.
+ENERGY_FORMAT = 1
+
+
+def read_energy_sz(energy_path, exct):
+    """
+    Read the energy and Sz of each state from zvo_energy.dat of HPhi.
+
+    Parameters
+    ----------
+    energy_path : str
+        Path to zvo_energy.dat
+    exct : int
+        Number of states to read
+
+    Returns
+    -------
+    tuple
+        (list of energies, list of Sz)
+    """
+    E = []
+    Sz = []
+    with open(energy_path) as f:
+        for line in f:
+            vals = line.split()
+            if len(vals) < 2:
+                continue
+            if vals[0] == "Energy":
+                E.append(float(vals[1]))
+            elif vals[0] == "Sz":
+                Sz.append(float(vals[1]))
+    if len(E) < exct or len(Sz) < exct:
+        raise ValueError("{} does not have Energy and Sz of {} states.".format(energy_path, exct))
+    return E[:exct], Sz[:exct]
+
+
 class SearchHDF5Base:
     """Base class for searching HDF5 files."""
 
@@ -216,12 +253,31 @@ class SearchHDF5(SearchHDF5Base):
 
             if self.is_params_close(l, param_vals):
                 param_idx = int(k)
+                energy_format = self.get_energy_format(v["field"])
 
                 for i, value in enumerate(v["field"]["value"]):
-                    if self.is_close(value, field_vals[0]):
+                    if energy_format[i] == ENERGY_FORMAT and self.is_close(value, field_vals[0]):
                         field_idx = i
 
         return param_idx, field_idx
+
+    def get_energy_format(self, field):
+        """
+        Get the format number of each entry in a field group.
+
+        Parameters
+        ----------
+        field : h5py.Group
+            Field group of a parameter set
+
+        Returns
+        -------
+        list
+            Format number of each field value (0 if it is not recorded)
+        """
+        if "calc_phys/info/energy_format" in field:
+            return list(field["calc_phys/info/energy_format"])
+        return [0] * len(field["value"])
 
     def is_params_close(self, l_1, l_2, eps=1e-8):
         """
@@ -344,19 +400,8 @@ class WriteHDF5(WriteHDF5Base):
             green2_list.append(array2[:, 8:])
 
         # Load energies and Sz values
-        E = []
-        E2 = []
-        Sz = []
-        energy_path = os.path.join(output_path, "zvo_energy.dat")
-        with open(energy_path) as f:
-            lines = f.readlines()
-        for i in range(exct):
-            energy_line = lines[6 * i + 1]
-            sz_line = lines[6 * i + 2]
-            E_tmp = float(energy_line.split()[1])
-            E.append(E_tmp)
-            E2.append(E_tmp ** 2)
-            Sz.append(float(sz_line.split()[1]))
+        E, Sz = read_energy_sz(os.path.join(output_path, "zvo_energy.dat"), exct)
+        E2 = [E_tmp ** 2 for E_tmp in E]
 
         field = self.h5["data/param/{}/field".format(self.index_param)]
 
@@ -379,6 +424,7 @@ class WriteHDF5(WriteHDF5Base):
             info_degeneration = []
             info_env = []
             info_ver = []
+            info_energy_format = []
         else:
             # Update existing structure
             calc_phys = field["calc_phys"]
@@ -414,6 +460,11 @@ class WriteHDF5(WriteHDF5Base):
             del info["env"]
             info_ver = copy(list(info["ver"]))
             del info["ver"]
+            if "energy_format" in info:
+                info_energy_format = copy(list(info["energy_format"]))
+                del info["energy_format"]
+            else:
+                info_energy_format = [0] * len(field_vals_list)
 
         # Append new data
         field_vals_list.append(field_vals)
@@ -434,6 +485,7 @@ class WriteHDF5(WriteHDF5Base):
         info_degeneration.append(False)
         info_env.append("ohtaka")
         info_ver.append("3.4.3")
+        info_energy_format.append(ENERGY_FORMAT)
 
         # Write all data to HDF5
         field["value"] = field_vals_list
@@ -450,5 +502,6 @@ class WriteHDF5(WriteHDF5Base):
         str_dtype = h5py.special_dtype(vlen=str)
         info.create_dataset("datetime", data=info_datetime, dtype=str_dtype)
         info["degeneration"] = info_degeneration
+        info["energy_format"] = info_energy_format
         info.create_dataset("env", data=info_env, dtype=str_dtype)
         info.create_dataset("ver", data=info_ver, dtype=str_dtype)
