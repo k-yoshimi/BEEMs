@@ -122,7 +122,7 @@ Here, we briefly explain the meaning of each parameter.
 
   - seed (optional, integer, default value: 1)
 
-    - SEED value given to PHYSBO.
+    - SEED value given to PHYSBO. It also determines the points chosen by the random process.
 
   - num_search_each_probe (optional, integer, default value: 1)
 

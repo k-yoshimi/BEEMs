@@ -11,7 +11,6 @@ import csv
 import numpy as np
 import os
 import physbo
-import random
 import scipy
 import sys
 import tomli
@@ -163,7 +162,11 @@ def main(param_toml="params.toml", input_toml="input.toml"):
     else:
         # Use random sampling if not enough training data
         remain = len(test_actions)
-        action = random.randint(0, remain - 1)
+        # The number of finished samples is a part of the seed: this function is called
+        # once per iteration (also after a restart), and the seed alone would give
+        # the same draw every time, i.e. neighboring points in the list
+        rng = np.random.RandomState([seed, len(t_train)])
+        action = rng.randint(0, remain)
 
         print("Next Point: " + str(X_all[test_actions[action]]) + "   Row Number: " + str(test_actions[action] + 2),
               file=fp)
